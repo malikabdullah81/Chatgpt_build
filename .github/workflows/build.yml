@@ -1,8 +1,9 @@
+
 name: Build Training Tracker APK
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: [main, master]
   workflow_dispatch:
 
 permissions:
@@ -10,30 +11,43 @@ permissions:
 
 jobs:
   build:
-    name: Build debug APK
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java 17
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Gradle 8.7
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      - name: Build APK
-        run: gradle --no-daemon clean assembleDebug
+      - name: Find Android project
+        id: project
+        run: |
+          PROJECT_FILE=$(find . -type f \( -name settings.gradle -o -name settings.gradle.kts \) -not -path './.git/*' -print -quit)
 
-      - name: Upload APK artifact
+          if [ -z "$PROJECT_FILE" ]; then
+            echo "ERROR: settings.gradle not found in repository."
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$PROJECT_FILE")
+          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          echo "Found project at: $PROJECT_DIR"
+
+      - name: Build APK
+        run: gradle --no-daemon -p "${{ steps.project.outputs.dir }}" clean assembleDebug
+
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: TrainingTracker-v3-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: TrainingTracker-APK
+          path: ${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          retention-days: 14
